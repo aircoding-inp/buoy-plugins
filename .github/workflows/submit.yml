@@ -1,0 +1,56 @@
+# Somebody wants a plugin to be taken, or has mended what was wrong.
+name: 收录申请
+on:
+  issues:
+    types: [opened, edited, reopened]
+permissions: {}
+concurrency:
+  group: submit-${{ github.event.issue.number }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  # Opens what a stranger has made, so it has no right to write anything.
+  look:
+    if: github.event.issue.state == 'open' && contains(github.event.issue.labels.*.name, '收录')
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch buoy-dev
+        run: bash tools/fetch.sh
+      - name: Look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONUTF8: 1
+        run: python tools/bot.py ask "$GITHUB_EVENT_PATH" out
+      - uses: actions/upload-artifact@v7
+        with: { name: out, path: out, if-no-files-found: error }
+  say:
+    needs: look
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: out, path: out }
+      - id: take
+        env: { PYTHONUTF8: 1 }
+        run: python3 tools/bot.py take out
+      - name: Say what is wrong
+        if: steps.take.outputs.how == 'no'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: gh issue comment "$ISSUE" --body-file out/say.md
+      - name: Ask somebody to look at it
+        if: steps.take.outputs.how == 'ask' || steps.take.outputs.how == 'now'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.take.outputs.branch }}
+          TITLE: ${{ steps.take.outputs.title }}
+        run: bash tools/propose.sh

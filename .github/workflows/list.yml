@@ -1,0 +1,40 @@
+# Makes the list that the program reads, seals it, and gives it a number that never changes again.
+name: 更新名单
+on:
+  push:
+    branches: [main]
+    paths: ["plugins/**", "packages/**", "stopped.json"]
+  workflow_call:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: list
+defaults:
+  run:
+    shell: bash
+jobs:
+  seal:
+    # The key is a secret of this environment, and only the branch main may use it.
+    environment: list
+    # Windows does the sealing.
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main }
+      - name: Fetch buoy-dev
+        run: bash tools/fetch.sh
+      - name: Make and seal
+        env:
+          COMMUNITY_KEY: ${{ secrets.COMMUNITY_KEY }}
+        run: |
+          printf %s "$COMMUNITY_KEY" > "$RUNNER_TEMP/key"
+          ./buoy-dev.exe community . "$RUNNER_TEMP/key" | tee "$RUNNER_TEMP/list"
+          rm "$RUNNER_TEMP/key"
+          serial=$(tr -dc 0-9 < "$RUNNER_TEMP/list")
+          bash tools/commit.sh "List $serial" index.json packages
+          git tag "s$serial"
+          git push --atomic origin HEAD:main "s$serial"
+      - name: Tell jsDelivr
+        run: curl -sSf https://purge.jsdelivr.net/gh/${{ github.repository }}@main/index.json || true

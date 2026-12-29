@@ -1,0 +1,26 @@
+name: 申请收录
+description: 把你的插件放进浮标的插件广场
+title: "收录："
+labels: ["收录"]
+body:
+  - type: input
+    id: repo
+    attributes:
+      label: GitHub 仓库地址
+      placeholder: https://github.com/你/你的插件
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: 在哪试过
+      description: 游戏版本、分辨率。数据是别人做的，写明来源。
+    validations:
+      required: true
+  - type: checkboxes
+    id: agree
+    attributes:
+      label: 确认
+      options:
+        - label: 插件是我写的，或者我有权发布它；我同意这里转发我发布的插件包
+          required: true

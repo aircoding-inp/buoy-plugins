@@ -1,0 +1,17 @@
+name: 举报或撤下
+description: 插件有问题，或者作者想撤下自己的插件
+title: "下架："
+labels: ["下架"]
+body:
+  - type: input
+    id: plugin
+    attributes:
+      label: 哪个插件
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: 怎么了
+    validations:
+      required: true

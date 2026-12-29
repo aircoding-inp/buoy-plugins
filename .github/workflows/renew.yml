@@ -1,0 +1,52 @@
+# Later versions of what is taken already. What does nothing new goes in by itself, for the rest somebody is asked.
+name: 收新版
+on:
+  schedule:
+    - cron: "17 19 * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: write
+defaults:
+  run:
+    shell: bash
+jobs:
+  look:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch buoy-dev
+        run: bash tools/fetch.sh
+      - name: Look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONUTF8: 1
+        run: python tools/bot.py renew out
+      - uses: actions/upload-artifact@v7
+        with: { name: out, path: out, if-no-files-found: error }
+  take:
+    needs: look
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      how: ${{ steps.all.outputs.how }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: out, path: out }
+      - id: all
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONUTF8: 1
+        run: bash tools/renew.sh
+  list:
+    needs: take
+    if: needs.take.outputs.how == 'now'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/list.yml
+    secrets: inherit
