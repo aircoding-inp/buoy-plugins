@@ -36,5 +36,6 @@ jobs:
           bash tools/commit.sh "List $serial" index.json packages
           git tag "s$serial"
           git push --atomic origin HEAD:main "s$serial"
+      # Asked at once it stores the old list again.
       - name: Tell jsDelivr
-        run: curl -sSf https://purge.jsdelivr.net/gh/${{ github.repository }}@main/index.json || true
+        run: sleep 90; curl -sSf https://purge.jsdelivr.net/gh/${{ github.repository }}@main/index.json || true
