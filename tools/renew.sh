@@ -10,7 +10,7 @@ for i in $(seq 0 $((count - 1))); do
   if [ "$this" = now ]; then
     bash tools/commit.sh "$TITLE" plugins packages
     how=now
-  else
+  elif [ "$this" = ask ]; then
     # One that waits for an answer already is not asked for anew.
     if [ -z "$(gh pr list --head "$BRANCH" --state all --json number --jq '.[].number')" ]; then bash tools/propose.sh; git checkout -q main; else git checkout -q -- . && git clean -fdq plugins packages; fi
   fi

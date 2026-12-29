@@ -4,10 +4,11 @@
   bot.py renew <out>              looks for later versions of all that is taken already
   bot.py take <out> [<n>]         puts the first, or that one, of what came of `ask` or `renew` in its place
 
-`ask` and `renew` handle what strangers have made and need no right to write; `take` writes and believes only their result.
+`ask` and `renew` handle what strangers have made and need no right to write. `take` writes, so it opens nothing of theirs, and what the
+others say of it only ever makes it more careful: whether something may go in by itself it finds out anew.
 What strangers wrote is data: it goes into files and code blocks, never into a command.
 """
-import json, os, pathlib, re, shutil, subprocess, sys, urllib.error, urllib.request
+import hashlib, json, os, pathlib, re, shutil, subprocess, sys, urllib.error, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 API = os.environ.get('BUOY_API', 'https://api.github.com')
@@ -125,7 +126,7 @@ def look(repo, out, there):
         before.write_text(json.dumps(last, ensure_ascii=False), 'utf-8')
         seen = [word for key, word in SEEN.items() if about[key] != last[key]]
         about = check(zip, before)
-    return {'repo': repo, 'about': about, 'new': about.get('new') if old else about['deeds'], 'seen': seen, 'first': not old}
+    return {'repo': repo, 'about': about, 'new': about.get('new') if old else about['deeds'], 'seen': seen}
 
 
 def asked(body):
@@ -181,9 +182,12 @@ def write(out, result):
     (out / 'result.json').write_text(json.dumps(result, ensure_ascii=False, indent=1), 'utf-8')
 
 
+def hash_of_bytes(b):
+    return hashlib.sha256(b).hexdigest()
+
+
 def hash_of(p):
-    import hashlib
-    return hashlib.sha256(p.read_bytes()).hexdigest()
+    return hash_of_bytes(p.read_bytes())
 
 
 def block(text, most=1500):
@@ -222,7 +226,19 @@ def take(out, n=0):
     if hash_of(zip) != about['sha256']:
         raise SystemExit('another file')
     file, folder = ROOT / 'plugins' / f'{id}.json', ROOT / 'packages' / id
-    old = json.loads(file.read_text('utf-8')) if file.exists() else {'phone': False, 'versions': []}
+    first = not file.exists()
+    old = {'repo': a['repo'], 'phone': False, 'versions': []} if first else json.loads(file.read_text('utf-8'))
+    # Is it what its author hands out? Only compared, never opened.
+    try:
+        same = hash_of_bytes(get(f"{SITE}/{a['repo']}/releases/download/v{version}/{FILE}", MOST)) == about['sha256']
+    except (No, urllib.error.HTTPError):
+        same = False
+    if not same:
+        text.write_text('Release 里的文件在检查之后变了。编辑一下这个申请，会重新检查。\n', 'utf-8')
+        return tell(how='no')
+    odd = [] if first else [w for w, is_so in ((f"仓库从 {old['repo']} 换成了 {a['repo']}", old['repo'].lower() != a['repo'].lower()),
+                                               (f"不比收录的 {old['versions'][0]['version']} 新", number(version) <= number(old['versions'][0]['version']))) if is_so]
+    how = 'ask' if first or odd or a['new'] or a['seen'] else 'now'
     versions = [{'version': version, 'sha256': about['sha256']}] + [v for v in old['versions'] if v['version'] != version]
     for v in versions[KEEP:]:
         shutil.rmtree(folder / v['version'], ignore_errors=True)
@@ -232,9 +248,9 @@ def take(out, n=0):
     size = sum(p.stat().st_size for p in ROOT.rglob('*') if p.is_file() and '.git' not in p.relative_to(ROOT).parts and p.name != 'buoy-dev.exe' and out.resolve() not in p.resolve().parents)
     if size > WHOLE:
         raise SystemExit(f'{size >> 20} MB: jsDelivr hands out no repository above 50 MB')
-    head = '第一次收录' if a['first'] else '这一版变了的' if a['new'] or a['seen'] else '按键、下载地址、事实、游戏和封面都没有变'
+    head = '第一次收录' if first else '，'.join(odd) or '这一版变了的' if how == 'ask' else '按键、下载地址、事实、游戏和封面都没有变'
     text.write_text(f"{SITE}/{a['repo']}\n\n{head}：\n\n{says(a)}\n\n按 [审查要点](../blob/main/审查要点.md) 看过再合并。\n" + (f"\nCloses #{result['issue']}\n" if result['issue'] else ''), 'utf-8')
-    tell(how='ask' if a['new'] or a['seen'] else 'now', branch=f'take/{id}-{version}', title=f"{'收录' if a['first'] else '更新'} {id} {version}")
+    tell(how=how, branch=f'take/{id}-{version}', title=f"{'收录' if first else '更新'} {id} {version}")
 
 
 if __name__ == '__main__':
