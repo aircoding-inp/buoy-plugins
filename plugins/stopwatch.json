@@ -1,0 +1,10 @@
+{
+  "repo": "aircoding-inp/buoy-plugin-example",
+  "phone": false,
+  "versions": [
+    {
+      "version": "0.1.0",
+      "sha256": "da2bfc44905f554892c30dcd42377b3f810d385598e28e26c5160cd4ea4e351c"
+    }
+  ]
+}
